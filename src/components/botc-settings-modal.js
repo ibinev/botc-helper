@@ -225,6 +225,8 @@ export class BotcSettingsModal extends LitElement {
 
   _scriptPickerRow(s, isCustom) {
     const selected = this._scriptPickerPending === s.id;
+    // The check mark tracks the script actually applied, not the row being browsed/highlighted.
+    const applied = this.script === s.id;
     const author = isCustom ? (this.customScripts || []).find(c => c.id === s.id)?.author : '';
     return html`
       <button class="script-picker-row ${selected ? 'selected' : ''}" type="button" role="option" aria-selected="${selected ? 'true' : 'false'}"
@@ -234,7 +236,7 @@ export class BotcSettingsModal extends LitElement {
           <span class="script-picker-row-name">${s.label}</span>
           ${author ? html`<span class="script-picker-row-sub">by ${author}</span>` : nothing}
         </span>
-        ${selected ? html`<span class="script-picker-row-check">✓</span>` : nothing}
+        ${applied ? html`<span class="script-picker-row-check">✓</span>` : nothing}
       </button>
     `;
   }

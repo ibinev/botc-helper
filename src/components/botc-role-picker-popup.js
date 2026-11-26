@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
-import { getRoles, ROLE_ICONS, CAT_LABELS, CAT_ORDER } from '../data.js';
+import { getRoles, getAllRoles, ROLE_ICONS, CAT_LABELS, CAT_ORDER } from '../data.js';
 
 /**
  * <botc-role-picker-popup>
@@ -111,9 +111,13 @@ export class BotcRolePickerPopup extends LitElement {
   render() {
     if (!this.open) return nothing;
     const roles = getRoles(this.script);
+    // Travelers aren't limited to the current script's roster — any
+    // Traveler in the full catalog can be assigned, even on a different
+    // script (e.g. someone decides to play a Traveler not on tonight's sheet).
+    const allTravelers = getAllRoles().filter(r => r.cat === 'traveler');
     const groups = CAT_ORDER
       .filter(cat => cat !== 'loric' && cat !== 'fabled' && (this.showTravelers || cat !== 'traveler'))
-      .map(cat => ({ cat, roles: roles.filter(r => r.cat === cat) }))
+      .map(cat => ({ cat, roles: cat === 'traveler' && this.showTravelers ? allTravelers : roles.filter(r => r.cat === cat) }))
       .filter(g => g.roles.length);
 
     return html`

@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
-import { getRoles, getAllRoles, getNightOrder, getCharacterCount, ROLE_ICONS, getScriptRoleLayout, getScriptMeta, isExperimentalRole, getScriptJinxes, getRoleById } from '../data.js';
+import { getRoles, getAllRoles, getRoleByName, getNightOrder, getCharacterCount, ROLE_ICONS, getScriptRoleLayout, getScriptMeta, isExperimentalRole, getScriptJinxes, getRoleById } from '../data.js';
 import { CHARCOUNT_COLS, isWrongReminder } from '../utils.js';
 
 const BMR_ROLE_ORDER = {
@@ -451,10 +451,9 @@ export class BotcReferenceModal extends LitElement {
   // distribution, so the recommended column is keyed off the seat count
   // minus however many seats currently hold a traveler.
   _effectivePlayerCount() {
-    const roles = getRoles(this.script);
     const travelers = this.seats.filter(s => {
       const roleName = s?.trueRole || s?.role;
-      return !!roleName && roles.find(r => r.name === roleName)?.cat === 'traveler';
+      return !!roleName && getRoleByName(roleName)?.cat === 'traveler';
     }).length;
     const total = this.seatCount || this.seats.length || 0;
     return Math.max(0, total - travelers);

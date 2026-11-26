@@ -358,6 +358,13 @@ export function getAllRoles() {
   return roles;
 }
 
+// Full-catalog lookup (NOT limited to the current script) — used wherever a
+// seat's assigned role needs to be identified correctly even when it's a
+// Traveler that isn't part of the active script's own roster.
+export function getRoleByName(name) {
+  return ROLE_BY_NAME.get(name) || null;
+}
+
 export function isExperimentalRole(name) {
   return EXPERIMENTAL_ROLE_NAMES.has(name);
 }

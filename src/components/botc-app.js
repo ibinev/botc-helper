@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
-import { ROLES_IMG_URL, normalizeScript, setCustomScripts, getScriptOptions, getAllRoles, getRoles, getCharacterCount, getScriptRoleLayout, loadBundledScripts, ROLE_ICONS } from '../data.js';
+import { ROLES_IMG_URL, normalizeScript, setCustomScripts, getScriptOptions, getAllRoles, getRoleByName, getRoles, getCharacterCount, getScriptRoleLayout, loadBundledScripts, ROLE_ICONS } from '../data.js';
 import { blankSeat, MIN, MAX, MAX_STEP, CHARCOUNT_COLS, phaseRoundToStep, stepToPhaseRound, playVoteYesSound, playVoteNoSound, parseBackupXml, isPoisoned, hapticTick, isWrongReminder } from '../utils.js';
 import './botc-circle.js';
 import './botc-edit-modal.js';
@@ -785,7 +785,7 @@ export class BotcApp extends LitElement {
   // handling in botc-charcount-modal.js's _effectivePlayerCount()).
   _randomizeRoles() {
     const roles = getRoles(this.script);
-    const travelerNames = new Set(roles.filter(r => r.cat === 'traveler').map(r => r.name));
+    const travelerNames = new Set(getAllRoles().filter(r => r.cat === 'traveler').map(r => r.name));
     const total = this.seatCount || this.seats.length || 0;
     const travelerIdx = new Set();
     this.seats.forEach((s, i) => {
@@ -1421,10 +1421,13 @@ export class BotcApp extends LitElement {
   }
 
   // ── Nominations ──────────────────────────────────────────────────────
+  // Looked up against the FULL role catalog (not just the current script's
+  // roster) since a seat's true role can be a Traveler picked from outside
+  // the active script via the True role field's Travelers section.
   _isTraveler(seat) {
     const roleName = seat?.trueRole || seat?.role;
     if (!roleName) return false;
-    return getRoles(this.script).find(r => r.name === roleName)?.cat === 'traveler';
+    return getRoleByName(roleName)?.cat === 'traveler';
   }
 
   _hasNominatedToday(idx) {

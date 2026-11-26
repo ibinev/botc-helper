@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from 'lit';
-import { getRoles, ROLE_ICONS } from '../data.js';
+import { getRoles, getRoleByName, ROLE_ICONS } from '../data.js';
 import { esc, defaultPos, isPoisoned, isWrongReminder } from '../utils.js';
 
 /**
@@ -430,7 +430,7 @@ export class BotcCircle extends LitElement {
       const seatClaimed = (Array.isArray(seat?.roleClaims) && seat.roleClaims.length) ? seat.roleClaims : (seat?.role ? [seat.role] : []);
       const roleName = seat?.trueRole || seatClaimed[0];
       if (!roleName) return false;
-      return roles.find(r => r.name === roleName)?.cat === 'traveler';
+      return getRoleByName(roleName)?.cat === 'traveler';
     };
 
     // A traveler execution doesn't use up the day's single execution, so it

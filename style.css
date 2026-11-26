@@ -425,7 +425,7 @@ botc-circle { display: block; position: absolute; inset: 0; }
   transition: border-color var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
   position: relative; overflow: hidden;
 }
-.seat:active .seat-inner { box-shadow: 0 0 0 2px var(--gold), 0 4px 18px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.12); transform: scale(1.06); }
+.seat:active .seat-inner { transform: scale(1.06); }
 @media (hover: hover) and (pointer: fine) {
   /* TEMP (testing): hover border/glow disabled, zoom kept — restore border-color/box-shadow above if needed. */
   .seat:hover .seat-inner { transform: scale(1.06); }
