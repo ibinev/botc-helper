@@ -16,9 +16,10 @@ import { isPoisoned, hapticTick } from '../utils.js';
  *   seatCount {Number}
  *
  * Fires:
- *   seat-save   – { detail: { idx, data } }
+ *   seat-save   – { detail: { idx, data, moveTo, swapWith } }  moveTo/swapWith
+ *                 are the pending "Seat #"/"Swap" picks (or null), applied
+ *                 atomically together with `data` only when Save is pressed
  *   seat-clear  – { detail: { idx } }
- *   seat-move   – { detail: { from, to } }   move this seat to a new position
  *   modal-close – (no detail)
  *
  * Role claimed: seat.roleClaims is the multi-select array of claimed roles
@@ -31,12 +32,18 @@ export class BotcEditModal extends LitElement {
     seat:              { type: Object  },
     seatIdx:           { type: Number  },
     seatCount:         { type: Number  },
+    seats:             { type: Array   },
     script:            { type: String  },
     round:             { type: Number  },
     phase:             { type: String  },
     playerPool:        { type: Array   },
     fullPool:          { type: Array   },
+    filterSuggestions: { type: Boolean },
+    _swapOpen:         { state: true   },
+    _pendingMoveTo:    { state: true   },
+    _pendingSwapWith:  { state: true   },
     _poolOpen:         { state: true   },
+    _nameQuery:        { state: true   },
     _poolManageOpen:   { state: true   },
     _poolManageAdding: { state: true   },
     _poolManageName:   { state: true   },
@@ -54,11 +61,17 @@ export class BotcEditModal extends LitElement {
     this.seat       = null;
     this.seatIdx    = null;
     this.seatCount  = 12;
+    this.seats           = [];
     this.script          = 'tb';
     this.round           = 1;
     this.phase           = 'day';
     this.playerPool        = [];
     this.fullPool           = [];
+    this.filterSuggestions  = false;
+    this._pendingMoveTo     = null;
+    this._pendingSwapWith   = null;
+    this._poolOpen          = false;
+    this._nameQuery         = '';
     this._poolOpen          = false;
     this._poolManageOpen    = false;
     this._poolManageAdding  = false;
@@ -92,10 +105,16 @@ export class BotcEditModal extends LitElement {
         this._poolOpen = false;
         this._poolManageOpen = false;
         this._alignOpen = false;
+        this._swapOpen = false;
+        this._nameQuery = '';
+        this._pendingMoveTo = null;
+        this._pendingSwapWith = null;
       }
     }
     if (changed.has('seat') && this.seat) {
       this._alignOpen = false;
+      this._pendingMoveTo = null;
+      this._pendingSwapWith = null;
       this._populateForm(this.seat);
     }
   }
@@ -189,6 +208,24 @@ export class BotcEditModal extends LitElement {
     const input = this.querySelector('#f-name');
     if (input) input.value = name;
     this._poolOpen = false;
+    this._nameQuery = '';
+  }
+
+  // Type-to-filter suggestions against the saved name pool — only active
+  // when `filterSuggestions` is set (currently just the seat edit modal's
+  // player-name field), so typing doesn't force all names to open.
+  _onNameInput(e) {
+    if (!this.filterSuggestions) return;
+    this._nameQuery = e.target.value;
+    const opening = !this._poolOpen && !!this._nameQuery.trim();
+    this._poolOpen = !!this._nameQuery.trim();
+    if (opening) this._announceDropdownOpen('pool');
+  }
+
+  _filteredPool() {
+    const pool = this.playerPool || [];
+    const q = this.filterSuggestions ? this._nameQuery.trim().toLowerCase() : '';
+    return q ? pool.filter(n => n.toLowerCase().includes(q)) : pool;
   }
 
   _startLongPress() {
@@ -233,6 +270,7 @@ export class BotcEditModal extends LitElement {
     this._poolOpen = false;
     this._poolManageOpen = false;
     this._alignOpen = false;
+    this._nameQuery = '';
     const roleField     = this.querySelector('#field-role');
     const trueCombo     = this.querySelector('#field-true-role');
     const roleClaims = roleField?.getValue() ?? [];
@@ -252,21 +290,33 @@ export class BotcEditModal extends LitElement {
       killedBy:  this._deadActive ? this._killedByValue : '',
     };
     this.dispatchEvent(new CustomEvent('seat-save', {
-      detail: { idx: this.seatIdx, data }, bubbles: true, composed: true
+      detail: { idx: this.seatIdx, data, moveTo: this._pendingMoveTo, swapWith: this._pendingSwapWith },
+      bubbles: true, composed: true
     }));
+    this._pendingMoveTo = null;
+    this._pendingSwapWith = null;
   }
 
+  // Stages a seat-number change — only actually applied when Save is pressed.
   _onMoveSeat(newIdx) {
-    if (this.seatIdx === null || newIdx === this.seatIdx) return;
-    this.dispatchEvent(new CustomEvent('seat-move', {
-      detail: { from: this.seatIdx, to: newIdx }, bubbles: true, composed: true
-    }));
+    if (this.seatIdx === null) return;
+    this._pendingMoveTo = (newIdx === this.seatIdx) ? null : newIdx;
+  }
+
+  // Stages a swap-partner pick — only actually applied when Save is pressed.
+  _onSwapSeat(targetIdx) {
+    this._swapOpen = false;
+    if (this.seatIdx === null) return;
+    this._pendingSwapWith = (this._pendingSwapWith === targetIdx) ? null : targetIdx;
   }
 
   _onClear() {
     this._poolOpen = false;
     this._poolManageOpen = false;
     this._alignOpen = false;
+    this._nameQuery = '';
+    this._pendingMoveTo = null;
+    this._pendingSwapWith = null;
     this.dispatchEvent(new CustomEvent('seat-clear', {
       detail: { idx: this.seatIdx }, bubbles: true, composed: true
     }));
@@ -313,34 +363,40 @@ export class BotcEditModal extends LitElement {
     const inner   = overlay?.querySelector('.modal-inner');
     if (!overlay || !sheet || !dragbar) return;
 
-    // Close pool/align dropdowns when clicking outside
+    // Close pool/align/swap dropdowns when clicking outside
     this._onDocClick = (e) => {
-      if (!this._poolOpen && !this._poolManageOpen && !this._alignOpen) return;
+      if (!this._poolOpen && !this._poolManageOpen && !this._alignOpen && !this._swapOpen) return;
       const nameControl = this.querySelector('.player-name-control');
       const poolFloat = this.querySelector('.pool-float');
       const alignWrap = this.querySelector('.align-combo-wrap');
+      const swapWrap = this.querySelector('.seat-swap-field');
       const inPool  = (nameControl && nameControl.contains(e.target)) || (poolFloat && poolFloat.contains(e.target));
       const inAlign = alignWrap && alignWrap.contains(e.target);
+      const inSwap  = swapWrap && swapWrap.contains(e.target);
       if ((this._poolOpen || this._poolManageOpen) && !inPool) {
         this._poolOpen = false;
         this._poolManageOpen = false;
         this._poolManageAdding = false;
         this._poolManageName = '';
+        this._nameQuery = '';
       }
       if (this._alignOpen && !inAlign) this._alignOpen = false;
+      if (this._swapOpen && !inSwap) this._swapOpen = false;
     };
     document.addEventListener('pointerdown', this._onDocClick);
 
     // A combo (Role claimed / True role) opened elsewhere — close our own
-    // pool/alignment popups so only one select-style popup stays open.
+    // pool/alignment/swap popups so only one select-style popup stays open.
     this._onGlobalDropdownOpen = (e) => {
       const source = e.detail?.source;
       if (this._alignOpen && source !== 'align') this._alignOpen = false;
+      if (this._swapOpen && source !== 'swap') this._swapOpen = false;
       if ((this._poolOpen || this._poolManageOpen) && source !== 'pool') {
         this._poolOpen = false;
         this._poolManageOpen = false;
         this._poolManageAdding = false;
         this._poolManageName = '';
+        this._nameQuery = '';
       }
     };
     window.addEventListener('botc-dropdown-open', this._onGlobalDropdownOpen);
@@ -394,15 +450,36 @@ export class BotcEditModal extends LitElement {
                 <div class="modal-subtitle">${subtitle}</div>
               </div>
               ${this.seatIdx !== null ? html`
-                <div class="seat-move-field">
-                  <label class="seat-move-label" for="f-seatnum">Seat #</label>
-                  <select id="f-seatnum" class="seat-move-select"
-                    .value="${String(this.seatIdx)}"
-                    @change="${e => this._onMoveSeat(parseInt(e.target.value, 10))}">
-                    ${Array.from({ length: this.seatCount }, (_, i) => html`
-                      <option value="${i}" ?selected="${i === this.seatIdx}">${i + 1}</option>
-                    `)}
-                  </select>
+                <div class="seat-header-controls">
+                  <div class="seat-move-field">
+                    <label class="seat-move-label" for="f-seatnum">Seat #</label>
+                    <select id="f-seatnum" class="seat-move-select ${this._pendingMoveTo != null ? 'pending' : ''}"
+                      .value="${String(this._pendingMoveTo ?? this.seatIdx)}"
+                      @change="${e => this._onMoveSeat(parseInt(e.target.value, 10))}">
+                      ${Array.from({ length: this.seatCount }, (_, i) => html`
+                        <option value="${i}" ?selected="${i === (this._pendingMoveTo ?? this.seatIdx)}">${i + 1}</option>
+                      `)}
+                    </select>
+                    ${this._pendingMoveTo != null ? html`<span class="seat-pending-hint">on Save</span>` : nothing}
+                  </div>
+                  <div class="seat-swap-field">
+                    <label class="seat-move-label">Swap</label>
+                    <button type="button" class="seat-swap-btn ${this._pendingSwapWith != null ? 'pending' : ''}" aria-label="Swap with another seat"
+                      aria-expanded="${this._swapOpen ? 'true' : 'false'}"
+                      @click="${e => { e.stopPropagation(); const opening = !this._swapOpen; this._swapOpen = opening; if (opening) this._announceDropdownOpen('swap'); }}">⇄</button>
+                    ${this._pendingSwapWith != null ? html`<span class="seat-pending-hint">${this.seats?.[this._pendingSwapWith]?.name || `Seat ${this._pendingSwapWith + 1}`}</span>` : nothing}
+                    ${this._swapOpen ? html`
+                      <div class="swap-float">
+                        ${(this.seats || []).length > 1 ? this.seats.map((s, i) => i === this.seatIdx ? nothing : html`
+                          <button class="swap-float-item ${i === this._pendingSwapWith ? 'swap-float-item--active' : ''}" type="button"
+                            @click="${e => { e.stopPropagation(); this._onSwapSeat(i); }}">
+                            <span class="swap-float-num">Seat ${i + 1}</span>
+                            <span class="swap-float-name">${s?.name || '(empty)'}</span>
+                          </button>
+                        `) : html`<div class="pool-float-empty">No other seats</div>`}
+                      </div>
+                    ` : nothing}
+                  </div>
                 </div>
               ` : nothing}
             </div>
@@ -412,10 +489,10 @@ export class BotcEditModal extends LitElement {
                 <label class="name-label">Player name</label>
                 ${this._poolOpen ? html`
                   <div class="pool-float">
-                    ${this.playerPool?.length ? this.playerPool.map(n => html`
+                    ${this._filteredPool().length ? this._filteredPool().map(n => html`
                       <button class="pool-float-item" type="button"
                         @click="${e => { e.stopPropagation(); this._pickPoolName(n); }}">${n}</button>
-                    `) : html`<div class="pool-float-empty">All pool names are already assigned</div>`}
+                    `) : html`<div class="pool-float-empty">${this.filterSuggestions && this._nameQuery.trim() ? 'No matching names' : 'All pool names are already assigned'}</div>`}
                   </div>
                 ` : nothing}
                 ${this._poolManageOpen ? html`
@@ -447,6 +524,7 @@ export class BotcEditModal extends LitElement {
                 <div class="player-name-control ${this._poolOpen ? 'open' : ''}">
                   <input type="text" id="f-name" placeholder="e.g. Alice" autocomplete="off"
                     @keydown="${e => { if (e.key === 'Enter') { e.stopPropagation(); this._onSave(); } }}"
+                    @input="${this._onNameInput}"
                     @focus="${() => { this._poolOpen = false; this._poolManageOpen = false; }}">
                   ${this.fullPool?.length ? html`
                     <button class="pool-toggle-btn" type="button" aria-label="Open player names"

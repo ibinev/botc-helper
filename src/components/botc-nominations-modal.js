@@ -1,6 +1,6 @@
 import { LitElement, html, nothing } from 'lit';
 import { ROLE_ICONS } from '../data.js';
-import { wasAliveOnDay } from '../utils.js';
+import { wasAliveOnDay, STORYTELLER } from '../utils.js';
 
 /**
  * <botc-nominations-modal>
@@ -88,11 +88,13 @@ export class BotcNominationsModal extends LitElement {
   }
 
   _seatLabel(idx) {
+    if (idx === STORYTELLER) return 'Storyteller';
     const s = this.seats[idx];
     return (s && s.name) ? s.name : 'Seat ' + (idx + 1);
   }
 
   _alignClass(idx) {
+    if (idx === STORYTELLER) return 'align-none';
     const a = this.seats[idx]?.alignment;
     if (a === 'good') return 'align-good';
     if (a === 'evil') return 'align-evil';
@@ -101,6 +103,7 @@ export class BotcNominationsModal extends LitElement {
   }
 
   _claimedRole(idx) {
+    if (idx === STORYTELLER) return null;
     const s = this.seats[idx];
     if (!s) return null;
     const claimed = (Array.isArray(s.roleClaims) && s.roleClaims.length)
@@ -110,6 +113,13 @@ export class BotcNominationsModal extends LitElement {
   }
 
   _nomPlayerHtml(idx, extra = nothing) {
+    if (idx === STORYTELLER) {
+      return html`
+        <span class="nom-player align-none">
+          <span class="nom-player-icon nom-player-icon--st">🧙</span>${this._seatLabel(idx)}${extra}
+        </span>
+      `;
+    }
     const role = this._claimedRole(idx);
     const icon = role ? ROLE_ICONS[role] : null;
     return html`
@@ -162,7 +172,7 @@ export class BotcNominationsModal extends LitElement {
     this.seats.forEach((s, i) => { if (wasAliveOnDay(s, dayNum)) idxs.add(i); });
     votedSet.forEach(i => idxs.add(i));
     const n = this.seats.length;
-    const start = ((entry.to ?? 0) + 1) % n;
+    const start = Number.isInteger(entry.to) ? (entry.to + 1) % n : 0;
     const clockwiseDist = i => (i - start + n) % n;
     return [...idxs]
       .sort((a, b) => clockwiseDist(a) - clockwiseDist(b))

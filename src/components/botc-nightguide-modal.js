@@ -415,7 +415,7 @@ export class BotcNightguideModal extends LitElement {
         ` : html`<div class="wizard-bluffs-empty">No bluffs chosen yet.</div>`}
         <button class="btn btn-wizard-action"
           @click="${() => this.dispatchEvent(new CustomEvent('pick-bluffs', { bubbles: true, composed: true }))}">
-          🃏 ${bluffs.length ? 'Change Bluffs' : 'Pick 3 Bluffs'}
+          🃏 ${bluffs.length ? 'Change Bluffs' : 'Pick Bluffs'}
         </button>
       </div>
       ${this._renderBluffReveal()}

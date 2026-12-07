@@ -246,9 +246,13 @@ body.no-bg-fog.night-cycle botc-app::before, body.no-bg-fog.night-cycle #app::be
 @media (hover: hover) and (pointer: fine) { .cycle-btn:hover { background: rgba(201,151,58,0.12); color: #fff; } }
 .cycle-btn:active { background: rgba(201,151,58,0.22); }
 .cycle-btn:disabled { color: var(--text-muted); cursor: default; box-shadow: none; }
-.cycle-label { padding: 0 8px; font-size: 12px; font-weight: 700; white-space: nowrap; min-width: 68px; text-align: center; }
+.cycle-label { padding: 0 8px; font-size: 12px; font-weight: 700; white-space: nowrap; min-width: 68px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
 .cycle-label.phase-day   { color: var(--gold-light); text-shadow: 0 0 8px rgba(201,151,58,0.6); }
 .cycle-label.phase-night { color: var(--info-text);  text-shadow: 0 0 8px rgba(122,184,245,0.5); }
+.cycle-label-clickable { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .cycle-label-clickable:hover { opacity: 0.8; } }
+.cycle-label-clickable:active { opacity: 0.6; }
+.cycle-max-hint { font-size: 9px; font-weight: 600; opacity: 0.75; text-shadow: none; }
 .bar-meta { font-size: 11px; color: var(--text-secondary); margin-left: auto; white-space: nowrap; }
 .bar-meta strong { color: var(--text-primary); }
 .bar-meta-cues { display: flex; align-items: center; gap: 6px; }
@@ -356,6 +360,8 @@ botc-circle { display: block; position: absolute; inset: 0; }
 .center-label { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: auto; z-index: 0; user-select: none; }
 .center-label .phase-icon { font-size: 42px; opacity: 1; filter: drop-shadow(0 0 10px rgba(201,151,58,0.7)) drop-shadow(0 2px 6px rgba(0,0,0,0.9)); line-height: 1; }
 .center-label .round-label { font-size: 13px; font-weight: 700; color: var(--gold-light); letter-spacing: 0.14em; text-transform: uppercase; margin-top: 5px; text-shadow: 0 0 12px rgba(201,151,58,0.8), 0 1px 4px rgba(0,0,0,1), 0 2px 8px rgba(0,0,0,0.9); }
+/* "Storyteller" is a longer word than "Day N"/"Night N" — tighten tracking so it doesn't sprawl too wide at the circle's center. */
+.center-label.nom-mode-label .round-label { letter-spacing: 0.06em; }
 /* Tappable to open the Night Guide wizard (storyteller mode, night only) */
 .center-label--guide { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .center-label--guide .phase-icon { transition: filter var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
@@ -363,6 +369,15 @@ botc-circle { display: block; position: absolute; inset: 0; }
   .center-label--guide:hover .phase-icon { filter: drop-shadow(0 0 16px rgba(201,151,58,0.95)) drop-shadow(0 2px 6px rgba(0,0,0,0.9)); transform: scale(1.08); }
 }
 .center-label--guide:active .phase-icon { transform: scale(0.96); }
+/* Tappable to pick the Storyteller as the nominator/nominee during a nomination */
+.center-label.nom-selectable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.center-label.nom-selectable .phase-icon { transition: filter var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
+@media (hover: hover) and (pointer: fine) {
+  .center-label.nom-selectable:hover .phase-icon { filter: drop-shadow(0 0 16px rgba(201,151,58,0.95)) drop-shadow(0 2px 6px rgba(0,0,0,0.9)); transform: scale(1.08); }
+}
+.center-label.nom-selectable:active .phase-icon { transform: scale(0.96); }
+.center-label.nom-from .phase-icon { filter: drop-shadow(0 0 18px rgba(201,151,58,1)) drop-shadow(0 2px 6px rgba(0,0,0,0.9)); transform: scale(1.1); }
+.center-label.nom-unavailable { opacity: 0.4; filter: grayscale(0.7); cursor: not-allowed; }
 .game-end-banner-wrap { position: absolute; top: 25%; left: 50%; transform: translate(-50%, -50%); z-index: 15; pointer-events: none; user-select: none; }
 #circle-inner.story-view .game-end-banner-wrap { transform: translate(-50%, -50%) rotate(180deg); }
 .game-end-banner { display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2.5vw, 16px); white-space: nowrap; animation: game-end-fadein 0.4s ease-out both, game-end-zoom 2.6s ease-in-out 0.4s 1 both; }
@@ -447,10 +462,10 @@ body.seat-edit-open .seat.selected .seat-inner { animation-play-state: paused; }
 .seat.dead .seat-role { color: #e0c880; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
 
 body.hide-dead .seat.dead { display: none; }
-/* Dead players must still be reachable to cast a vote, so reveal them during
-   an active vote round even if "hide dead players" is on; they go back to
-   hidden as soon as vote mode ends. */
-body.hide-dead #circle-inner.nom-votes-mode .seat.dead { display: block; }
+/* Dead players must still be reachable to be nominated or to cast a vote,
+   so reveal them during an active nomination/vote round even if "hide dead
+   players" is on; they go back to hidden as soon as nomination mode ends. */
+body.hide-dead #circle-inner.nom-mode .seat.dead { display: block; }
 
 .seat.suspicious .seat-inner { box-shadow: 0 0 0 3px #9b4dca, 0 2px 12px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08); }
 .seat.dead.suspicious .seat-inner { box-shadow: 0 0 0 3px #9b4dca, 0 2px 8px rgba(0,0,0,0.4); }
@@ -755,12 +770,36 @@ body.hide-role .town-reminder-strip { display: none; }
 .modal-title    { font-size: 17px; font-weight: 500; color: var(--gold-light); font-family: var(--font-serif); }
 .modal-subtitle { font-size: var(--text-sm); color: var(--text-secondary); margin-top: 2px; }
 .modal-header   { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: var(--space-4); gap: var(--space-2); }
+.seat-header-controls { display: flex; align-items: flex-start; gap: 8px; flex-shrink: 0; }
 .seat-move-field { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
 .seat-move-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
 .seat-move-select {
   width: 52px; padding: 6px 4px; text-align: center; text-align-last: center; border-radius: var(--radius-sm); border: 0.5px solid var(--border);
   background: var(--bg-card); color: var(--text-primary); font-family: var(--font-sans); font-size: 14px; font-weight: 700;
 }
+.seat-move-select.pending,
+.seat-swap-btn.pending { border-color: var(--gold); color: var(--gold-light); }
+.seat-pending-hint { font-size: 9px; font-weight: 600; color: var(--gold-light); white-space: nowrap; max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
+.seat-swap-field { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+.seat-swap-btn {
+  width: 32px; height: 32px; padding: 0; border-radius: var(--radius-sm); border: 0.5px solid var(--border);
+  background: var(--bg-card); color: var(--text-primary); font-size: 15px; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.seat-swap-btn[aria-expanded="true"] { border-color: var(--gold); color: var(--gold-light); }
+.swap-float {
+  position: absolute; top: 100%; right: 0; z-index: 200; margin-top: 2px; max-height: 240px; overflow-y: auto;
+  min-width: 180px; background: var(--bg-card); border: 0.5px solid var(--border-strong); border-radius: var(--radius-md);
+  box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+}
+.swap-float-item {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 9px 12px; background: none; border: none;
+  border-bottom: 0.5px solid var(--border); text-align: left; font-family: var(--font-sans); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.swap-float-item:last-child { border-bottom: none; }
+.swap-float-item:active { background: rgba(201,151,58,0.1); }
+.swap-float-item--active { background: rgba(201,151,58,0.14); }
+.swap-float-num  { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+.swap-float-name { font-size: 14px; color: var(--text-primary); }
 
 @media (min-width: 600px) {
   .modal-sheet { border-radius: 20px; margin-bottom: 32px; max-height: min(calc(100dvh - 64px), calc(100dvh - var(--keyboard-inset) - 8px)); }
@@ -1019,6 +1058,7 @@ body.hide-role .town-reminder-strip { display: none; }
 .nom-arrow  { color: var(--gold); font-size: 15px; flex-shrink: 0; }
 .nom-player { font-size: 13px; color: var(--text-primary); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 .nom-player-icon { width: 20px; height: 20px; object-fit: contain; border-radius: 4px; flex-shrink: 0; vertical-align: middle; }
+.nom-player-icon--st { display: inline-flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
 .nom-player.align-good { color: #7fd08a; }
 .nom-player.align-evil { color: #e06060; }
 .nom-player.align-susp { color: #d08ef0; }

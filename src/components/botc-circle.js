@@ -1,6 +1,6 @@
 import { LitElement, html, nothing } from 'lit';
 import { getRoles, getRoleByName, ROLE_ICONS } from '../data.js';
-import { esc, defaultPos, isPoisoned, isWrongReminder } from '../utils.js';
+import { esc, defaultPos, isPoisoned, isWrongReminder, STORYTELLER } from '../utils.js';
 
 /**
  * <botc-circle>
@@ -25,7 +25,7 @@ import { esc, defaultPos, isPoisoned, isWrongReminder } from '../utils.js';
  *
  * Fires:
  *   seat-click       – { detail: { idx } }            seat tapped (normal mode)
- *   nom-click        – { detail: { idx } }            seat tapped (nom mode)
+ *   nom-click        – { detail: { idx } }            seat (or the center Storyteller label) tapped in nom mode; idx is a seat index or the STORYTELLER sentinel
  *   seat-drag-end    – { detail: { idx, x, y } }      seat dragged to new position
  *   seat-insert      – { detail: { idx } }            insert a blank seat before this one (remove/rearrange mode)
  *   seat-reminder-remove – { detail: { idx, id } }    tapped a reminder token to remove it from that seat
@@ -453,6 +453,22 @@ export class BotcCircle extends LitElement {
   render() {
     const isNomMode = !!this.nomMode;
     const ctx = this._buildNomContext();
+    const key = 'day-' + this.round;
+    const todaysNoms = this.nominations[key] || [];
+    // The Storyteller can be the nominator or the nominee, but not both at
+    // once — once picked as nominator, the center label steps out of the
+    // "pick target" step so it can't be tapped to target itself.
+    const stSelectable = this.nomMode === 'from' || (this.nomMode === 'to' && this.nomFrom !== STORYTELLER);
+    const stUnavailable = stSelectable && (
+      (this.nomMode === 'from' && todaysNoms.some(n => n.from === STORYTELLER))
+      || (this.nomMode === 'to' && todaysNoms.some(n => n.to === STORYTELLER))
+    );
+    const stClasses = isNomMode
+      ? ' nom-mode-label'
+        + (this.nomMode === 'to' && this.nomFrom === STORYTELLER ? ' nom-from' : '')
+        + (stUnavailable ? ' nom-unavailable' : '')
+        + (stSelectable ? ' nom-selectable' : '')
+      : '';
     return html`
       <div id="circle-stage">
         <div id="circle-inner" class="${isNomMode ? 'nom-mode' : ''} ${this.nomMode === 'votes' ? 'nom-votes-mode' : ''} ${this.moveMode ? 'move-mode' : ''} ${this.removeMode ? 'remove-mode' : ''} ${this.storyView ? 'story-view' : ''}">
@@ -464,14 +480,21 @@ export class BotcCircle extends LitElement {
               </div>
             </div>
           ` : nothing}
-          <div class="center-label town-dropzone ${this.storyView && this.phase === 'night' ? 'center-label--guide' : ''}"
+          <div class="center-label town-dropzone ${this.storyView && this.phase === 'night' ? 'center-label--guide' : ''}${stClasses}"
             @click="${() => {
               if (this.storyView && this.phase === 'night') {
                 this.dispatchEvent(new CustomEvent('guide-me-click', { bubbles: true, composed: true }));
+              } else if (stSelectable) {
+                this.dispatchEvent(new CustomEvent('nom-click', { detail: { idx: STORYTELLER }, bubbles: true, composed: true }));
               }
             }}">
-            <div class="phase-icon">${this.phase === 'day' ? '☀️' : '🌙'}</div>
-            <div class="round-label">${this.phase === 'day' ? 'Day' : 'Night'} ${this.round}</div>
+            ${isNomMode ? html`
+              <div class="phase-icon">🧙</div>
+              <div class="round-label">Storyteller</div>
+            ` : html`
+              <div class="phase-icon">${this.phase === 'day' ? '☀️' : '🌙'}</div>
+              <div class="round-label">${this.phase === 'day' ? 'Day' : 'Night'} ${this.round}</div>
+            `}
             ${this.storyView && this.townReminders.length ? html`
               <div class="town-reminder-strip">
                 ${this.townReminders.map(r => html`

@@ -1,6 +1,6 @@
 import { LitElement, html, nothing } from 'lit';
 import { ROLES_IMG_URL, normalizeScript, setCustomScripts, getScriptOptions, getAllRoles, getRoleByName, getRoles, getCharacterCount, getScriptRoleLayout, loadBundledScripts, ROLE_ICONS } from '../data.js';
-import { blankSeat, MIN, MAX, MAX_STEP, CHARCOUNT_COLS, phaseRoundToStep, stepToPhaseRound, playVoteYesSound, playVoteNoSound, parseBackupXml, isPoisoned, hapticTick, isWrongReminder } from '../utils.js';
+import { blankSeat, MIN, MAX, MAX_STEP, CHARCOUNT_COLS, phaseRoundToStep, stepToPhaseRound, playVoteYesSound, playVoteNoSound, parseBackupXml, isPoisoned, hapticTick, isWrongReminder, STORYTELLER } from '../utils.js';
 import './botc-circle.js';
 import './botc-edit-modal.js';
 import './botc-stats-modal.js';
@@ -26,6 +26,7 @@ export class BotcApp extends LitElement {
     seatCount:         { type: Number  },
     round:             { type: Number  },
     phase:             { type: String  },
+    maxStepReached:    { type: Number  },
     seats:             { type: Array   },
     seatPositions:     { type: Array   },
     selected:          { type: Number  },
@@ -82,6 +83,7 @@ export class BotcApp extends LitElement {
     _pendingReminderRole: { state: true },
     _reminderTrayFiltered: { state: true },
     _bluffPickerOpen:    { state: true },
+    _bluffsRevealOpen:   { state: true },
     _nightGuideOpen:     { state: true },
     _signModalOpen:      { state: true },
     _sideMenuOpen:       { state: true },
@@ -98,6 +100,7 @@ export class BotcApp extends LitElement {
     this.seatCount         = 12;
     this.round             = 1;
     this.phase             = 'day';
+    this.maxStepReached    = 0;
     this.seats             = [];
     this.seatPositions     = [];
     this.selected          = null;
@@ -155,6 +158,8 @@ export class BotcApp extends LitElement {
     this._pendingReminderRole = null;
     this._reminderTrayFiltered = false;
     this._bluffPickerOpen    = false;
+    this._bluffsRevealOpen   = false;
+    this._bluffPickerSource  = null;
     this._nightGuideOpen     = false;
     this._signModalOpen      = false;
     this.townReminders       = [];
@@ -358,6 +363,23 @@ export class BotcApp extends LitElement {
     if (changed.has('_editOpen')) {
       document.body.classList.toggle('seat-edit-open', this._editOpen);
     }
+    if (changed.has('_bluffsRevealOpen') && this._bluffsRevealOpen) {
+      requestAnimationFrame(() => this._fitBluffsReveal());
+    }
+  }
+
+  // Shrinks --bluff-scale on the reveal card until its content has no
+  // overflow — lets 3 stacked roles fit without scrolling by default,
+  // matching the night guide's own demon-bluffs reveal.
+  _fitBluffsReveal() {
+    const card = this.querySelector('.bluff-reveal-card');
+    if (!card) return;
+    let scale = 1;
+    card.style.setProperty('--bluff-scale', scale);
+    while (card.scrollHeight > card.clientHeight + 1 && scale > 0.4) {
+      scale = Math.round((scale - 0.05) * 100) / 100;
+      card.style.setProperty('--bluff-scale', scale);
+    }
   }
 
   disconnectedCallback() {
@@ -495,6 +517,7 @@ export class BotcApp extends LitElement {
         gameEndInfo:   this.gameEndInfo,
         townReminders: this.townReminders,
         demonBluffs:   this.demonBluffs,
+        maxStepReached: this.maxStepReached,
       }));
     } catch(e) {}
   }
@@ -507,6 +530,8 @@ export class BotcApp extends LitElement {
       this.seatCount = Math.min(MAX, Math.max(MIN, s.seatCount || 12));
       this.round     = Math.max(1, s.round || 1);
       this.phase     = s.phase === 'night' ? 'night' : 'day';
+      // Backfill for saves made before this was tracked, so no false hint appears.
+      this.maxStepReached = Math.max(s.maxStepReached || 0, phaseRoundToStep(this.phase, this.round));
       this.seats = Array.from(
         { length: this.seatCount },
         (_, i) => Object.assign(blankSeat(), s.seats?.[i] || {})
@@ -518,7 +543,7 @@ export class BotcApp extends LitElement {
       this.gameEnded   = !!s.gameEnded;
       this.gameEndInfo = s.gameEndInfo || null;
       this.townReminders = Array.isArray(s.townReminders) ? s.townReminders : [];
-      this.demonBluffs   = Array.isArray(s.demonBluffs) ? s.demonBluffs.slice(0, 3) : [];
+      this.demonBluffs   = Array.isArray(s.demonBluffs) ? s.demonBluffs : [];
       // Backfill endedStep for saves made before forward-navigation-to-end-day was supported
       if (this.gameEnded && this.gameEndInfo && this.gameEndInfo.endedStep == null) {
         this.gameEndInfo = { ...this.gameEndInfo, endedStep: phaseRoundToStep(this.phase, this.round) };
@@ -1097,6 +1122,7 @@ export class BotcApp extends LitElement {
     this.seatCount = count;
     this.round = Math.max(1, app.round || 1);
     this.phase = app.phase === 'night' ? 'night' : 'day';
+    this.maxStepReached = phaseRoundToStep(this.phase, this.round);
     this.seats = Array.from(
       { length: count },
       (_, i) => Object.assign(blankSeat(), app.seats?.[i] || {})
@@ -1251,6 +1277,7 @@ export class BotcApp extends LitElement {
   }
 
   _seatLabel(idx) {
+    if (idx === STORYTELLER) return 'Storyteller';
     const s = this.seats[idx];
     return (s && s.name) ? s.name : 'Seat ' + (idx + 1);
   }
@@ -1355,24 +1382,22 @@ export class BotcApp extends LitElement {
     this.requestUpdate();
   }
 
-  // Moves the seat currently at `from` to position `to`, shifting the seats
-  // in between and remapping nominations to follow. Used by
-  // the edit modal's "Seat #" control to relocate an already-seated player.
-  _moveSeat(from, to) {
+  // Pure seat-array transform: moves the seat at `from` to position `to`,
+  // shifting the seats in between. Returns { seats, positions, remap } or
+  // null if a no-op. Does not touch `this.*` — composed with `_computeSwap`
+  // by `_saveSeat` so a staged move + swap commit atomically on Save.
+  // `positions` (each seat's custom dragged on-screen spot, if any) is a
+  // property of the seat NUMBER/slot, not of the player sitting in it, so
+  // it's returned unchanged — only who occupies each numbered slot shifts.
+  _computeMove(seats, positions, from, to) {
     const max = this.seatCount - 1;
     from = Math.max(0, Math.min(max, from));
     to   = Math.max(0, Math.min(max, to));
-    if (from === to) return;
+    if (from === to) return null;
 
-    const seats = this.seats.slice();
-    const [moved] = seats.splice(from, 1);
-    seats.splice(to, 0, moved);
-    this.seats = seats;
-
-    const positions = this.seatPositions.slice();
-    const [movedPos] = positions.splice(from, 1);
-    positions.splice(to, 0, movedPos ?? null);
-    this.seatPositions = positions;
+    const newSeats = seats.slice();
+    const [moved] = newSeats.splice(from, 1);
+    newSeats.splice(to, 0, moved);
 
     const remap = idx => {
       if (idx === null || idx === undefined) return idx;
@@ -1380,9 +1405,50 @@ export class BotcApp extends LitElement {
       if (from < to)  return (idx > from && idx <= to) ? idx - 1 : idx;
       return (idx >= to && idx < from) ? idx + 1 : idx;
     };
-    const nominations = {};
-    Object.entries(this.nominations || {}).forEach(([key, entries]) => {
-      nominations[key] = (entries || []).map(entry => ({
+    return { seats: newSeats, positions, remap };
+  }
+
+  // Pure seat-array transform: swaps the entire records of seats `a` and `b`
+  // (reminders' sourceKey carried along so the reminder tray's dedup logic
+  // still works). Returns { seats, positions, remap } or null if a no-op.
+  // `positions` is left untouched (see _computeMove) — a swap exchanges who
+  // sits in slots `a`/`b`, not the slots' own custom dragged on-screen spots.
+  _computeSwap(seats, positions, a, b) {
+    const max = this.seatCount - 1;
+    a = Math.max(0, Math.min(max, a));
+    b = Math.max(0, Math.min(max, b));
+    if (a === b) return null;
+
+    const remapReminders = (seat, oldIdx, newIdx) => {
+      if (!seat || !Array.isArray(seat.reminders) || !seat.reminders.length) return seat;
+      const prefix = `${oldIdx}-`;
+      if (!seat.reminders.some(r => typeof r.sourceKey === 'string' && r.sourceKey.startsWith(prefix))) return seat;
+      return {
+        ...seat,
+        reminders: seat.reminders.map(r => (typeof r.sourceKey === 'string' && r.sourceKey.startsWith(prefix))
+          ? { ...r, sourceKey: `${newIdx}-${r.sourceKey.slice(prefix.length)}` }
+          : r),
+      };
+    };
+
+    const newSeats = seats.slice();
+    newSeats[a] = remapReminders(seats[b], b, a);
+    newSeats[b] = remapReminders(seats[a], a, b);
+
+    const remap = idx => {
+      if (idx === null || idx === undefined) return idx;
+      if (idx === a) return b;
+      if (idx === b) return a;
+      return idx;
+    };
+    return { seats: newSeats, positions, remap };
+  }
+
+  // Applies `remap` to every seat index recorded in nominations (from/to/votes/ghostVoters).
+  _remapNominations(nominations, remap) {
+    const out = {};
+    Object.entries(nominations || {}).forEach(([key, entries]) => {
+      out[key] = (entries || []).map(entry => ({
         ...entry,
         from: remap(entry.from),
         to: remap(entry.to),
@@ -1390,14 +1456,7 @@ export class BotcApp extends LitElement {
         ghostVoters: (entry.ghostVoters || []).map(remap),
       }));
     });
-    this.nominations = nominations;
-
-    this.selected = remap(this.selected);
-    this._applyPhaseCycle();
-
-    this._saveState();
-    this._saveNominations();
-    this.requestUpdate();
+    return out;
   }
 
   // ── Cycle (phase/round) ──────────────────────────────────────────────
@@ -1412,11 +1471,28 @@ export class BotcApp extends LitElement {
     const pr = stepToPhaseRound(next);
     this.phase = pr.phase;
     this.round = pr.round;
+    this.maxStepReached = Math.max(this.maxStepReached || 0, next);
     this._applyPhaseCycle();
     this._saveState();
     if (this.phase === 'night') {
       if (this.nomMode) this._cancelNomMode();
     }
+    this.requestUpdate();
+  }
+
+  // Jumps straight to the furthest phase/round the game has reached so far
+  // (tapping the cycle label is a shortcut for stepping all the way there).
+  _jumpToNow() {
+    const step = phaseRoundToStep(this.phase, this.round);
+    const maxStep = Math.max(this.maxStepReached || 0, step);
+    if (maxStep === step) return;
+    hapticTick();
+    const pr = stepToPhaseRound(maxStep);
+    this.phase = pr.phase;
+    this.round = pr.round;
+    this._applyPhaseCycle();
+    this._saveState();
+    if (this.phase === 'night' && this.nomMode) this._cancelNomMode();
     this.requestUpdate();
   }
 
@@ -1502,8 +1578,8 @@ export class BotcApp extends LitElement {
         return;
       }
       if (this._hasNominatedToday(this.nomFrom)) return;
-      const toSeat = this.seats[idx];
-      if (toSeat?.dead) return;
+      // Dead players CAN be nominated (some roles rely on executing them
+      // again) — only the nominator must be alive, enforced above.
       if (this._wasNominatedToday(idx)) return;
       const key = this._nomKey();
       const noms = { ...this.nominations };
@@ -1550,7 +1626,11 @@ export class BotcApp extends LitElement {
     this.nominations = noms;
     // Voting starts with the seat clockwise-next to the nominee, so the
     // nominee ends up voting last (the round stops there, it doesn't loop).
-    this.nomVoteCursor = firstTime ? (entry.to + 1) % this.seatCount : null;
+    // A Storyteller nominee has no seat to start after or stop at, so the
+    // round instead just runs once through every seat from the top.
+    this.nomVoteCursor = firstTime
+      ? (Number.isInteger(entry.to) ? (entry.to + 1) % this.seatCount : 0)
+      : null;
     this.nomVoteConfirm = false;
     this._saveNominations();
     this.requestUpdate();
@@ -1566,7 +1646,9 @@ export class BotcApp extends LitElement {
     if (!entry) return;
     const idx = this.nomVoteCursor;
     this._recordVote(idx, voted, true);
-    const finished = idx === entry.to;
+    // A Storyteller nominee has no own seat to stop at, so the pass simply
+    // finishes after the last seat has voted.
+    const finished = Number.isInteger(entry.to) ? (idx === entry.to) : (idx === this.seatCount - 1);
     this.nomVoteCursor = finished ? null : (idx + 1) % this.seatCount;
     if (finished) this.nomVoteConfirm = true;
     this.requestUpdate();
@@ -1649,8 +1731,37 @@ export class BotcApp extends LitElement {
     this.requestUpdate();
   }
 
-  _saveSeat({ idx, data }) {
-    const old  = this.seats[idx];
+  // Applies the edited field data together with any staged "Seat #" move
+  // and/or "Swap" pick from the edit modal, atomically, only on Save. If
+  // both are staged, the move is resolved first and the swap partner index
+  // is remapped through it — e.g. moving seat 3 (Ivan) to seat 7 then
+  // swapping with Georgi puts Georgi in seat 7 and Ivan in Georgi's seat.
+  _saveSeat({ idx, data, moveTo, swapWith }) {
+    const old = this.seats[idx];
+
+    let seats     = this.seats;
+    let positions = this.seatPositions;
+    let targetIdx = idx;
+    const remaps = [];
+
+    if (moveTo != null && moveTo !== idx) {
+      const r = this._computeMove(seats, positions, idx, moveTo);
+      if (r) {
+        seats = r.seats; positions = r.positions;
+        targetIdx = r.remap(targetIdx);
+        if (swapWith != null) swapWith = r.remap(swapWith);
+        remaps.push(r.remap);
+      }
+    }
+    if (swapWith != null && swapWith !== targetIdx) {
+      const r = this._computeSwap(seats, positions, targetIdx, swapWith);
+      if (r) {
+        seats = r.seats; positions = r.positions;
+        targetIdx = r.remap(targetIdx);
+        remaps.push(r.remap);
+      }
+    }
+
     const changeLog = [...(old.changeLog || [])];
     // Only log an actual re-assignment (old value already set), not the
     // initial pick — those are just normal seat setup, not a mechanic swap.
@@ -1671,7 +1782,9 @@ export class BotcApp extends LitElement {
       poisonLog.push({ phase: this.phase, round: this.round });
     }
     const seat = {
-      ...old,
+      // Base off `seats[targetIdx]` (not `old`) so reminders carried along by
+      // a staged move/swap above keep their remapped sourceKey.
+      ...seats[targetIdx],
       ...restData,
       diedAt:     data.dead && !old.dead ? { phase: this.phase, round: this.round } :
                  !data.dead && old.dead  ? null : old.diedAt,
@@ -1681,12 +1794,17 @@ export class BotcApp extends LitElement {
       changeLog,
       poisonLog,
     };
-    const seats = [...this.seats];
-    seats[idx] = seat;
-    this.seats    = seats;
-    this.selected = null;
+    seats = seats.slice();
+    seats[targetIdx] = seat;
+
+    this.seats         = seats;
+    this.seatPositions = positions;
+    this.nominations   = this._remapNominations(this.nominations, i => remaps.reduce((v, fn) => fn(v), i));
+    this.selected  = null;
     this._editOpen = false;
+    this._applyPhaseCycle();
     this._saveState();
+    this._saveNominations();
     this.requestUpdate();
   }
 
@@ -1822,10 +1940,43 @@ export class BotcApp extends LitElement {
   }
 
   _setDemonBluffs(values) {
-    this.demonBluffs = Array.isArray(values) ? values.slice(0, 3) : [];
+    this.demonBluffs = Array.isArray(values) ? values : [];
     this._bluffPickerOpen = false;
+    // Picking bluffs from the side-menu shortcut goes straight into the
+    // reveal card; picking them from the night guide wizard keeps its own
+    // separate "Show" button instead.
+    if (this._bluffPickerSource === 'menu' && this.demonBluffs.length) this._bluffsRevealOpen = true;
+    this._bluffPickerSource = null;
     this._saveState();
     this.requestUpdate();
+  }
+
+  // Shows the chosen demon bluffs' icon/name/ability — reuses the exact
+  // .bluff-reveal-* popup look used by the night guide's bluff "Show" button.
+  _renderBluffsReveal() {
+    const bluffs = this.demonBluffs || [];
+    const roles  = getRoles(this.script);
+    return html`
+      <div class="bluff-reveal-backdrop"
+        @click="${e => {
+          const isTouch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+          if (isTouch || e.target === e.currentTarget) this._bluffsRevealOpen = false;
+        }}">
+        <div class="bluff-reveal-card bluff-reveal-card--info">
+          ${bluffs.map(name => {
+            const role = roles.find(r => r.name === name);
+            const icon = ROLE_ICONS[name];
+            return html`
+              <div class="bluff-reveal-item">
+                ${icon ? html`<img class="bluff-reveal-icon" src="${icon}" alt="">` : nothing}
+                <div class="bluff-reveal-name ${role ? 'no-cat-' + role.cat : ''}">${name}</div>
+                <div class="bluff-reveal-ability">${role?.ability || ''}</div>
+              </div>
+            `;
+          })}
+        </div>
+      </div>
+    `;
   }
 
   _addCustomSign(label, text, role) {
@@ -1963,6 +2114,7 @@ export class BotcApp extends LitElement {
     this.round         = 1;
     // Storyteller mode runs the night guide/wizard from the start of the game.
     this.phase         = this.storyView ? 'night' : 'day';
+    this.maxStepReached = phaseRoundToStep(this.phase, this.round);
     this.gameEnded     = false;
     this.gameEndInfo   = null;
 
@@ -1998,6 +2150,7 @@ export class BotcApp extends LitElement {
     this.round      = 1;
     // Storyteller mode runs the night guide/wizard from the start of the game.
     this.phase      = this.storyView ? 'night' : 'day';
+    this.maxStepReached = phaseRoundToStep(this.phase, this.round);
     this.gameEnded   = false;
     this.gameEndInfo = null;
 
@@ -2071,6 +2224,8 @@ export class BotcApp extends LitElement {
   // ── Render ───────────────────────────────────────────────────────────
   render() {
     const step   = phaseRoundToStep(this.phase, this.round);
+    const maxStep = Math.max(this.maxStepReached || 0, step);
+    const maxPR   = stepToPhaseRound(maxStep);
     const meta   = this._meta();
     const named  = this.seats.filter(s => s.name).length;
     const nomBarText = this._nomBarText();
@@ -2104,6 +2259,18 @@ export class BotcApp extends LitElement {
           <span class="side-menu-item-icon">📊</span>
           <span class="side-menu-item-label">Voting Analysis</span>
         </button>
+        <button class="side-menu-item" title="Bluffs"
+          @click="${() => {
+            // Once bluffs are already chosen, jump straight to viewing them —
+            // only open the picker the first time (while none are set yet).
+            if (this.demonBluffs.length) this._bluffsRevealOpen = true;
+            else { this._bluffPickerSource = 'menu'; this._bluffPickerOpen = true; }
+            this._sideMenuOpen = false;
+            this.requestUpdate();
+          }}">
+          <span class="side-menu-item-icon">🃏</span>
+          <span class="side-menu-item-label">Bluffs</span>
+        </button>
       </nav>
 
       <!-- Top bar -->
@@ -2114,8 +2281,11 @@ export class BotcApp extends LitElement {
         <div class="cycle-controls">
           <button class="cycle-btn" ?disabled="${step === 0}"
             @click="${e => { this.advanceCycle(-1); e.currentTarget.blur(); }}">&#8249;</button>
-          <span class="cycle-label ${this.phase === 'day' ? 'phase-day' : 'phase-night'}">
+          <span class="cycle-label ${this.phase === 'day' ? 'phase-day' : 'phase-night'} ${maxStep > step ? 'cycle-label-clickable' : ''}"
+            title="${maxStep > step ? `Jump to now (${maxPR.phase === 'day' ? 'Day' : 'Night'} ${maxPR.round})` : ''}"
+            @click="${() => { if (maxStep > step) this._jumpToNow(); }}">
             ${this.phase === 'day' ? 'Day' : 'Night'} ${this.round}
+            ${maxStep > step ? html`<span class="cycle-max-hint">(now ${maxPR.phase === 'day' ? 'Day' : 'Night'} ${maxPR.round})</span>` : nothing}
           </span>
           <button class="cycle-btn" ?disabled="${step === MAX_STEP || (this.gameEnded && step >= (this.gameEndInfo?.endedStep ?? step))}"
             @click="${e => { this.advanceCycle(+1); e.currentTarget.blur(); }}">&#8250;</button>
@@ -2326,11 +2496,12 @@ export class BotcApp extends LitElement {
         .seat="${this.selected !== null ? this.seats[this.selected] : null}"
         .seatIdx="${this.selected}"
         .seatCount="${this.seatCount}"
+        .seats="${this.seats}"
         .playerPool="${this.playerPool.filter(n => !this.seats.some((s, i) => i !== this.selected && s.name === n))}"
         .fullPool="${this.playerPool}"
+        .filterSuggestions="${true}"
         @seat-save="${e => this._saveSeat(e.detail)}"
         @seat-clear="${e => this._clearSeat(e.detail.idx)}"
-        @seat-move="${e => this._moveSeat(e.detail.from, e.detail.to)}"
         @player-pool-change="${e => { this.playerPool = e.detail.pool; this._savePlayerPool(); this.requestUpdate(); }}"
         @modal-close="${() => { this.selected = null; this._editOpen = false; this._saveState(); this.requestUpdate(); }}"
       ></botc-edit-modal>
@@ -2614,7 +2785,7 @@ export class BotcApp extends LitElement {
         .storyView="${this.storyView}"
         .demonBluffs="${this.demonBluffs}"
         @goto-grimoire="${e => this._onGotoGrimoire(e.detail.role)}"
-        @pick-bluffs="${() => { this._bluffPickerOpen = true; this.requestUpdate(); }}"
+        @pick-bluffs="${() => { this._bluffPickerSource = 'nightguide'; this._bluffPickerOpen = true; this.requestUpdate(); }}"
         @show-sign="${() => { this._signModalOpen = true; this.requestUpdate(); }}"
         @randomize-setup="${() => this._randomizeRoles()}"
         @modal-close="${() => {
@@ -2637,19 +2808,19 @@ export class BotcApp extends LitElement {
         }}"
       ></botc-sign-modal>
 
-      <!-- Demon bluffs popup (pick 3 roles not in play, to show the Demon) -->
+      <!-- Bluffs popup (pick any roles not necessarily in play, to muddy claims) -->
       <botc-role-picker-popup
         .open="${this._bluffPickerOpen}"
         .script="${this.script}"
-        .title="${'Choose 3 Demon Bluffs'}"
+        .title="${'Choose Bluffs'}"
         .multi="${true}"
-        .maxSelect="${3}"
         .value="${this.demonBluffs}"
-        .disabledRoles="${this.seats.map(s => s.trueRole).filter(Boolean)}"
         .showTravelers="${false}"
         @role-picker-change="${e => this._setDemonBluffs(e.detail.values)}"
-        @role-picker-dismiss="${() => { this._bluffPickerOpen = false; this.requestUpdate(); }}"
+        @role-picker-dismiss="${() => { this._bluffPickerOpen = false; this._bluffPickerSource = null; this.requestUpdate(); }}"
       ></botc-role-picker-popup>
+
+      ${this._bluffsRevealOpen ? this._renderBluffsReveal() : nothing}
 
       <!-- In-app guide (README) -->
       <botc-readme-modal

@@ -3,6 +3,10 @@ export const MAX = 20;
 export const MAX_STEP = 33; // Day 17 = index 33
 export const CHARCOUNT_COLS = [5,6,7,8,9,10,11,12,13,14,'15+'];
 
+// Sentinel nomination participant (not a seat index) standing in for the
+// Storyteller, who can nominate a player and can be nominated in turn.
+export const STORYTELLER = 'storyteller';
+
 /** HTML-escape a string (prevents XSS in innerHTML). */
 export function esc(str) {
   return String(str).replace(/[&<>"']/g, c => ({
