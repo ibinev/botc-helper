@@ -1507,6 +1507,9 @@ export class BotcApp extends LitElement {
   }
 
   _hasNominatedToday(idx) {
+    // The Storyteller isn't limited to one nomination per day (a Traveler
+    // can grant the ability to nominate only via the Storyteller).
+    if (idx === STORYTELLER) return false;
     const key = this._nomKey();
     // Nominating a traveler doesn't count against the nominator's daily nomination
     return (this.nominations[key] || []).some(n => n.from === idx && !this._isTraveler(this.seats[n.to]));
@@ -1951,6 +1954,16 @@ export class BotcApp extends LitElement {
     this.requestUpdate();
   }
 
+  // Re-opens the bluffs picker (pre-filled with the current bluffs) so they
+  // can be changed, then falls back into the reveal card again on save —
+  // same "menu" source behavior as picking bluffs for the first time.
+  _editBluffs() {
+    this._bluffsRevealOpen = false;
+    this._bluffPickerSource = 'menu';
+    this._bluffPickerOpen = true;
+    this.requestUpdate();
+  }
+
   // Shows the chosen demon bluffs' icon/name/ability — reuses the exact
   // .bluff-reveal-* popup look used by the night guide's bluff "Show" button.
   _renderBluffsReveal() {
@@ -1963,6 +1976,8 @@ export class BotcApp extends LitElement {
           if (isTouch || e.target === e.currentTarget) this._bluffsRevealOpen = false;
         }}">
         <div class="bluff-reveal-card bluff-reveal-card--info">
+          <button class="bluff-reveal-edit-btn" type="button" title="Edit bluffs"
+            @click="${e => { e.stopPropagation(); this._editBluffs(); }}">✏️</button>
           ${bluffs.map(name => {
             const role = roles.find(r => r.name === name);
             const icon = ROLE_ICONS[name];

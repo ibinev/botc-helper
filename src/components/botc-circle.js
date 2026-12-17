@@ -459,10 +459,9 @@ export class BotcCircle extends LitElement {
     // once — once picked as nominator, the center label steps out of the
     // "pick target" step so it can't be tapped to target itself.
     const stSelectable = this.nomMode === 'from' || (this.nomMode === 'to' && this.nomFrom !== STORYTELLER);
-    const stUnavailable = stSelectable && (
-      (this.nomMode === 'from' && todaysNoms.some(n => n.from === STORYTELLER))
-      || (this.nomMode === 'to' && todaysNoms.some(n => n.to === STORYTELLER))
-    );
+    // The Storyteller isn't limited to one nomination per day, so only the
+    // "already nominated as target" case (picking 'to') can mark it unavailable.
+    const stUnavailable = stSelectable && this.nomMode === 'to' && todaysNoms.some(n => n.to === STORYTELLER);
     const stClasses = isNomMode
       ? ' nom-mode-label'
         + (this.nomMode === 'to' && this.nomFrom === STORYTELLER ? ' nom-from' : '')

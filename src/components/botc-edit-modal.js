@@ -43,6 +43,7 @@ export class BotcEditModal extends LitElement {
     _pendingMoveTo:    { state: true   },
     _pendingSwapWith:  { state: true   },
     _poolOpen:         { state: true   },
+    _poolHighlight:    { state: true   },
     _nameQuery:        { state: true   },
     _poolManageOpen:   { state: true   },
     _poolManageAdding: { state: true   },
@@ -71,6 +72,7 @@ export class BotcEditModal extends LitElement {
     this._pendingMoveTo     = null;
     this._pendingSwapWith   = null;
     this._poolOpen          = false;
+    this._poolHighlight     = -1;
     this._nameQuery         = '';
     this._poolOpen          = false;
     this._poolManageOpen    = false;
@@ -103,6 +105,7 @@ export class BotcEditModal extends LitElement {
       overlay?.classList.toggle('visible', this.open);
       if (!this.open) {
         this._poolOpen = false;
+        this._poolHighlight = -1;
         this._poolManageOpen = false;
         this._alignOpen = false;
         this._swapOpen = false;
@@ -208,6 +211,7 @@ export class BotcEditModal extends LitElement {
     const input = this.querySelector('#f-name');
     if (input) input.value = name;
     this._poolOpen = false;
+    this._poolHighlight = -1;
     this._nameQuery = '';
   }
 
@@ -219,7 +223,40 @@ export class BotcEditModal extends LitElement {
     this._nameQuery = e.target.value;
     const opening = !this._poolOpen && !!this._nameQuery.trim();
     this._poolOpen = !!this._nameQuery.trim();
+    this._poolHighlight = -1;
     if (opening) this._announceDropdownOpen('pool');
+  }
+
+  // Arrow Up/Down walk the open suggestion list, Enter picks the highlighted
+  // one (falls back to the normal Enter->save behavior otherwise), Escape
+  // closes the dropdown without saving.
+  _onNameKeydown(e) {
+    if (this._poolOpen) {
+      const list = this._filteredPool();
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (list.length) this._poolHighlight = (this._poolHighlight + 1) % list.length;
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (list.length) this._poolHighlight = (this._poolHighlight - 1 + list.length) % list.length;
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this._poolOpen = false;
+        this._poolHighlight = -1;
+        return;
+      }
+      if (e.key === 'Enter' && this._poolHighlight >= 0 && this._poolHighlight < list.length) {
+        e.preventDefault();
+        e.stopPropagation();
+        this._pickPoolName(list[this._poolHighlight]);
+        return;
+      }
+    }
+    if (e.key === 'Enter') { e.stopPropagation(); this._onSave(); }
   }
 
   _filteredPool() {
@@ -234,6 +271,7 @@ export class BotcEditModal extends LitElement {
     this._poolLpTimer = setTimeout(() => {
       this._poolLpFired = true;
       this._poolOpen = false;
+      this._poolHighlight = -1;
       this._poolManageOpen = true;
     }, 5000);
   }
@@ -243,6 +281,7 @@ export class BotcEditModal extends LitElement {
     if (wasRelease && !this._poolLpFired) {
       this._poolManageOpen = false;
       this._poolOpen = !this._poolOpen;
+      this._poolHighlight = -1;
       if (this._poolOpen) this._announceDropdownOpen('pool');
     }
     this._poolLpFired = false;
@@ -268,6 +307,7 @@ export class BotcEditModal extends LitElement {
 
   _onSave() {
     this._poolOpen = false;
+    this._poolHighlight = -1;
     this._poolManageOpen = false;
     this._alignOpen = false;
     this._nameQuery = '';
@@ -375,6 +415,7 @@ export class BotcEditModal extends LitElement {
       const inSwap  = swapWrap && swapWrap.contains(e.target);
       if ((this._poolOpen || this._poolManageOpen) && !inPool) {
         this._poolOpen = false;
+        this._poolHighlight = -1;
         this._poolManageOpen = false;
         this._poolManageAdding = false;
         this._poolManageName = '';
@@ -393,6 +434,7 @@ export class BotcEditModal extends LitElement {
       if (this._swapOpen && source !== 'swap') this._swapOpen = false;
       if ((this._poolOpen || this._poolManageOpen) && source !== 'pool') {
         this._poolOpen = false;
+        this._poolHighlight = -1;
         this._poolManageOpen = false;
         this._poolManageAdding = false;
         this._poolManageName = '';
@@ -489,8 +531,9 @@ export class BotcEditModal extends LitElement {
                 <label class="name-label">Player name</label>
                 ${this._poolOpen ? html`
                   <div class="pool-float">
-                    ${this._filteredPool().length ? this._filteredPool().map(n => html`
-                      <button class="pool-float-item" type="button"
+                    ${this._filteredPool().length ? this._filteredPool().map((n, i) => html`
+                      <button class="pool-float-item ${i === this._poolHighlight ? 'pool-float-item--active' : ''}" type="button"
+                        @mouseenter="${() => { this._poolHighlight = i; }}"
                         @click="${e => { e.stopPropagation(); this._pickPoolName(n); }}">${n}</button>
                     `) : html`<div class="pool-float-empty">${this.filterSuggestions && this._nameQuery.trim() ? 'No matching names' : 'All pool names are already assigned'}</div>`}
                   </div>
@@ -523,9 +566,9 @@ export class BotcEditModal extends LitElement {
                 ` : nothing}
                 <div class="player-name-control ${this._poolOpen ? 'open' : ''}">
                   <input type="text" id="f-name" placeholder="e.g. Alice" autocomplete="off"
-                    @keydown="${e => { if (e.key === 'Enter') { e.stopPropagation(); this._onSave(); } }}"
+                    @keydown="${this._onNameKeydown}"
                     @input="${this._onNameInput}"
-                    @focus="${() => { this._poolOpen = false; this._poolManageOpen = false; }}">
+                    @focus="${() => { this._poolOpen = false; this._poolHighlight = -1; this._poolManageOpen = false; }}">
                   ${this.fullPool?.length ? html`
                     <button class="pool-toggle-btn" type="button" aria-label="Open player names"
                       @pointerdown="${e => { if (e.cancelable) e.preventDefault(); this._startLongPress(); }}"
