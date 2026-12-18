@@ -1,6 +1,6 @@
-# 🕯️ BotC Helper: Full Tutorial and Feature Guide
+# 🕯️ GrimKeeper: Full Tutorial and Feature Guide
 
-BotC Helper is a local web app for running a Blood on the Clocktower game at the table.
+GrimKeeper is a local web app for running a Blood on the Clocktower game at the table.
 It tracks seats, player states, nominations, votes, notes, references, and script-specific data.
 
 This guide explains all major functionality in practical, storyteller-friendly terms.

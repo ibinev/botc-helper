@@ -1,7 +1,7 @@
 {
-  "name": "BotC Town Square",
-  "short_name": "BotC",
-  "description": "Blood on the Clocktower — Town Square tracker",
+  "name": "NoteTower",
+  "short_name": "NoteTower",
+  "description": "NoteTower - Clocktower Helper",
   "start_url": ".",
   "display": "standalone",
   "orientation": "portrait",
