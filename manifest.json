@@ -1,7 +1,7 @@
 {
-  "name": "NoteTower",
-  "short_name": "NoteTower",
-  "description": "NoteTower - Clocktower Helper",
+  "name": "GrimKeeper",
+  "short_name": "GrimKeeper",
+  "description": "GrimKeeper - Clocktower Helper",
   "start_url": ".",
   "display": "standalone",
   "orientation": "portrait",
