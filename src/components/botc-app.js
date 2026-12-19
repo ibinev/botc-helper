@@ -2291,7 +2291,7 @@ export class BotcApp extends LitElement {
       <!-- Top bar -->
       <div id="topbar" class="${this.nomMode === 'votes' ? 'topbar-locked' : ''}">
         <span class="bar-title bar-title-clickable" title="Menu"
-          @click="${() => { this._sideMenuOpen = !this._sideMenuOpen; this.requestUpdate(); }}">Town Square</span>
+          @click="${() => { this._sideMenuOpen = !this._sideMenuOpen; this.requestUpdate(); }}">Grim Keeper</span>
 
         <div class="cycle-controls">
           <button class="cycle-btn" ?disabled="${step === 0}"

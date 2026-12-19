@@ -140,6 +140,29 @@ html, body {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
   background-size: 160px 160px;
 }
+
+/* Landscape lock for small (phone) screens only — reuses the same "phone in
+   landscape" heuristic as the background-rotation feature above: real tablets
+   and unfolded/double-screen phones have a taller viewport in landscape and
+   won't match max-height:500px, so they're unaffected and keep landscape. */
+#rotate-lock { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #rotate-lock {
+    display: flex;
+    position: fixed; inset: 0; z-index: 99999;
+    align-items: center; justify-content: center;
+    background: var(--bg-page);
+    pointer-events: auto;
+  }
+}
+.rotate-lock-card { text-align: center; padding: 24px; color: var(--text-primary); }
+.rotate-lock-icon { font-size: 48px; margin-bottom: 12px; animation: rotate-lock-spin 1.6s ease-in-out infinite; display: inline-block; }
+.rotate-lock-text { font-family: var(--font-serif); font-size: 18px; color: var(--gold-light); max-width: 280px; margin: 0 auto; }
+@keyframes rotate-lock-spin {
+  0%, 20% { transform: rotate(0deg); }
+  50%, 70% { transform: rotate(-90deg); }
+  100% { transform: rotate(-90deg); }
+}
 html, body { touch-action: manipulation; }
 #circle-wrap, #circle-stage, #circle-inner, #seats-container { touch-action: pan-x pan-y pinch-zoom; }
 

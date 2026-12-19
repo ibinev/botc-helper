@@ -1,5 +1,10 @@
 import { loadCoreScripts } from './data.js';
 
+// Best-effort orientation lock. Not supported in iOS Safari and usually
+// requires fullscreen elsewhere, so the CSS #rotate-lock overlay (style.css)
+// remains the real cross-platform fallback when this silently fails.
+screen.orientation?.lock?.('portrait').catch(() => {});
+
 // Base role data (tb/bmr/snv) must be loaded before <botc-app> and its
 // children are defined, since several components read it synchronously
 // at construction time.
