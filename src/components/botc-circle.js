@@ -288,7 +288,9 @@ export class BotcCircle extends LitElement {
     const claimed = (Array.isArray(s.roleClaims) && s.roleClaims.length)
       ? s.roleClaims.filter(Boolean)
       : (s.role ? [s.role] : []);
-    const roleData = claimed[0] ? roles.find(r => r.name === claimed[0]) : null;
+    // Full-catalog lookup (not script-scoped `roles`) so a Traveler assigned
+    // outside the active script's own roster still resolves to a category.
+    const roleData = claimed[0] ? (roles.find(r => r.name === claimed[0]) || getRoleByName(claimed[0])) : null;
 
     // Left icon stack: claimed roles, but suppressed when it's a single claim
     // matching the true role (shown only on the right then, not duplicated).
@@ -305,10 +307,10 @@ export class BotcCircle extends LitElement {
     const isPoisonedNow = isPoisoned(s, this.round);
 
     const displayRole     = s.trueRole || (claimed.length > 1 ? '…' : claimed[0]);
-    const displayRoleData = displayRole ? roles.find(r => r.name === displayRole) : null;
-    const dotClass = displayRoleData
-      ? ` dot-${displayRoleData.cat}`
-      : (roleData ? ` dot-${roleData.cat}` : '');
+    const displayRoleData = displayRole ? (roles.find(r => r.name === displayRole) || getRoleByName(displayRole)) : null;
+    const displayCat = displayRoleData?.cat || roleData?.cat || '';
+    const dotClass = displayCat ? ` dot-${displayCat}` : '';
+    const roleTextClass = displayCat ? ` role-cat-${displayCat}` : '';
 
     const isNominated = ctx.nominatedSeats.has(i);
     const isSkull     = ctx.skullSeat === i || ctx.travelerSkullSeats.has(i);
@@ -403,7 +405,7 @@ export class BotcCircle extends LitElement {
           ${s.name
             ? html`<span class="seat-name">${s.name}</span>`
             : html`<span class="seat-name empty">Empty</span>`}
-          ${displayRole ? html`<span class="seat-role">${displayRole}</span>` : nothing}
+          ${displayRole ? html`<span class="seat-role${roleTextClass}">${displayRole}</span>` : nothing}
           ${statusIcons ? html`<span class="seat-status-strip" .innerHTML="${statusIcons}"></span>` : nothing}
           ${roleData ? html`<span class="seat-dot${dotClass}"></span>` : nothing}
         </div>

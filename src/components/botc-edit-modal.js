@@ -389,6 +389,14 @@ export class BotcEditModal extends LitElement {
     this._alignOpen = false;
   }
 
+  // Prefills Alignment from the true role's category — only a suggestion,
+  // the storyteller can still override it with the Alignment dropdown.
+  _onTrueRoleChange(roleName) {
+    const cat = this._roleMeta(roleName)?.cat;
+    if (cat === 'townsfolk' || cat === 'outsider') this._setAlignment('good');
+    else if (cat === 'minion' || cat === 'demon') this._setAlignment('evil');
+  }
+
   // Broadcast so any other open dropdown (combo, pool, alignment) closes itself —
   // keeps only one select-style popup open across the whole modal at a time.
   _announceDropdownOpen(source) {
@@ -612,7 +620,7 @@ export class BotcEditModal extends LitElement {
             </div>
 
             <div class="field-grid full">
-              <botc-role-field id="field-true-role" .script="${this.script}" .picker=${true} label="True role" placeholder="Actual role…"></botc-role-field>
+              <botc-role-field id="field-true-role" .script="${this.script}" .picker=${true} label="True role" placeholder="Actual role…" @role-change="${(e) => this._onTrueRoleChange(e.detail.value)}"></botc-role-field>
             </div>
 
             <div class="field-grid full">

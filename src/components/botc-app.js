@@ -1542,8 +1542,10 @@ export class BotcApp extends LitElement {
 
   // A dead player who's already spent their one-time ghost vote is still
   // walked through in the vote round (so nobody is skipped/hard to track),
-  // but their vote can never count as a Yes.
-  _canCountYesVote(idx) {
+  // but their vote can never count as a Yes — unless the nominee is a
+  // Traveler, who has no ghost-vote rule at all: every player always votes.
+  _canCountYesVote(idx, isTravelerNom = false) {
+    if (isTravelerNom) return true;
     const seat = this.seats[idx];
     return !(seat?.dead && seat?.usedVote);
   }
@@ -1553,7 +1555,7 @@ export class BotcApp extends LitElement {
   _recordVote(idx, voted, playSound = false) {
     const entry = this.nominations[this.nomVoteKey]?.[this.nomVoteIdx];
     if (!entry) return;
-    const effectiveVote = voted && this._canCountYesVote(idx);
+    const effectiveVote = voted && this._canCountYesVote(idx, this._isTraveler(this.seats[entry.to]));
     const votes = new Set(entry.votes || []);
     if (effectiveVote) votes.add(idx); else votes.delete(idx);
     const noms = { ...this.nominations };
@@ -1587,8 +1589,15 @@ export class BotcApp extends LitElement {
       const key = this._nomKey();
       const noms = { ...this.nominations };
       if (!noms[key]) noms[key] = [];
-      // Travelers don't count toward the alive total used to compute votes needed
-      noms[key] = [...noms[key], { from: this.nomFrom, to: idx, votes: [], aliveCount: this.seats.filter(s => !s.dead && !this._isTraveler(s)).length }];
+      // Travelers don't count toward the alive total used to compute votes needed.
+      // A Traveler's own exile threshold is counted as if nobody were dead
+      // (official rule) — unlike a regular execution, which uses the current
+      // alive count and shrinks as players die.
+      const nomineeIsTraveler = this._isTraveler(this.seats[idx]);
+      const aliveCount = nomineeIsTraveler
+        ? this.seats.filter(s => !this._isTraveler(s)).length
+        : this.seats.filter(s => !s.dead && !this._isTraveler(s)).length;
+      noms[key] = [...noms[key], { from: this.nomFrom, to: idx, votes: [], aliveCount }];
       this.nominations = noms;
       this._saveNominations();
       const newIdx = noms[key].length - 1;
@@ -2185,9 +2194,15 @@ export class BotcApp extends LitElement {
     // voting-threshold/ghost-vote/single-execution rules elsewhere).
     const alive     = this.seats.filter(s => !s.dead && !this._isTraveler(s));
     const dead      = this.seats.filter(s =>  s.dead && !this._isTraveler(s));
+    // Travelers are shown separately (in brackets) rather than folded into
+    // the main counts, since they don't count toward those totals above.
+    const aliveTravelers = this.seats.filter(s => !s.dead && this._isTraveler(s)).length;
+    const deadTravelers  = this.seats.filter(s =>  s.dead && this._isTraveler(s)).length;
     return {
       alive:     alive.length,
       dead:      dead.length,
+      aliveTravelers,
+      deadTravelers,
       aliveGood: alive.filter(s => !isEvil(s)).length,
       aliveEvil: alive.filter(isEvil).length,
       deadGood:  dead.filter(s => !isEvil(s)).length,
@@ -2316,8 +2331,8 @@ export class BotcApp extends LitElement {
 
         <div class="topbar-right">
           <span class="bar-meta bar-meta-cues" aria-label="Player status summary">
-            <span class="meta-pill meta-pill-alive">🟢 <strong>${meta.alive}</strong></span>
-            <span class="meta-pill meta-pill-dead meta-pill-clickable ${this.hideDeadPlayers ? 'meta-pill-dead--hidden' : 'meta-pill-dead--active'}" title="${this.hideDeadPlayers ? 'Show dead players' : 'Hide dead players'}" @click="${() => { this.hideDeadPlayers = !this.hideDeadPlayers; this._applyHideDeadPlayers(); }}">💀 <strong>${meta.dead}</strong></span>
+            <span class="meta-pill meta-pill-alive">🟢 <strong>${meta.alive}</strong>${meta.aliveTravelers ? html` <span class="meta-pill-travelers" title="Alive Travelers">(${meta.aliveTravelers})</span>` : nothing}</span>
+            <span class="meta-pill meta-pill-dead meta-pill-clickable ${this.hideDeadPlayers ? 'meta-pill-dead--hidden' : 'meta-pill-dead--active'}" title="${this.hideDeadPlayers ? 'Show dead players' : 'Hide dead players'}" @click="${() => { this.hideDeadPlayers = !this.hideDeadPlayers; this._applyHideDeadPlayers(); }}">💀 <strong>${meta.dead}</strong>${meta.deadTravelers ? html` <span class="meta-pill-travelers" title="Dead Travelers">(${meta.deadTravelers})</span>` : nothing}</span>
           </span>
           <button class="topbar-icon-btn" title="${this.hideRole ? 'Show roles' : 'Hide roles'}"
             @click="${() => { this.hideRole = !this.hideRole; this._applyHideRole(); this.requestUpdate(); }}">${this.hideRole ? '👁️' : '🚫'}</button>

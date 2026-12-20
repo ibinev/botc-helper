@@ -291,6 +291,7 @@ body.no-bg-fog.night-cycle botc-app::before, body.no-bg-fog.night-cycle #app::be
   font-weight: 600;
 }
 .meta-pill strong { font-size: 12px; color: inherit; }
+.meta-pill-travelers { font-weight: 600; color: #e6c550; opacity: 0.95; }
 .meta-pill-alive {
   background: rgba(63,107,17,0.25);
   color: #9ad259;
@@ -482,7 +483,7 @@ body.seat-edit-open .seat.selected .seat-inner { animation-play-state: paused; }
 /* Dead seats keep their original dark background, so their text needs the old light ink back. */
 .seat.dead .seat-name { color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
 .seat.dead .seat-name.empty { color: var(--text-muted); }
-.seat.dead .seat-role { color: #e0c880; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
+.seat.dead .seat-inner .seat-role { color: #e0c880; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
 
 body.hide-dead .seat.dead { display: none; }
 /* Dead players must still be reachable to be nominated or to cast a vote,
@@ -519,7 +520,7 @@ body.hide-dead #circle-inner.nom-mode .seat.dead { display: block; }
 }
 .seat-name { font-size: calc(var(--seat-text-size) * 0.1313); font-weight: 600; color: #000000; max-width: calc(var(--seat-size) * 0.7879); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; text-shadow: 0 1px 0 rgba(255,255,255,0.5); }
 .seat-name.empty { color: rgba(0,0,0,0.55); font-weight: 400; font-style: italic; }
-.seat-role { font-size: calc(var(--seat-text-size) * 0.1111); color: #000000; max-width: calc(var(--seat-size) * 0.7879); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; text-shadow: 0 1px 0 rgba(255,255,255,0.5); }
+.seat-role { font-size: calc(var(--seat-text-size) * 0.1222); font-weight: 600; color: #000000; max-width: calc(var(--seat-size) * 0.7879); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; text-shadow: 0 1px 0 rgba(255,255,255,0.5); }
 
 .seat-dot { position: absolute; bottom: calc(var(--seat-size) * 0.101); right: calc(var(--seat-size) * 0.101); width: calc(var(--seat-size) * 0.0707); height: calc(var(--seat-size) * 0.0707); border-radius: 50%; background: #5a9e2f; border: 1.5px solid var(--bg-card); display: none; }
 .seat.dead .seat-dot { background: var(--blood-light); }
@@ -574,6 +575,13 @@ body.hide-dead #circle-inner.nom-mode .seat.dead { display: block; }
 .dot-demon     { background: #c0392b; }
 .dot-traveler  { background: #c9973a; }
 .dot-loric     { background: #f2d75c; }
+
+/* Seat role-name text tinted by category, readable on the light parchment token. */
+.seat-role.role-cat-townsfolk { color: #2f6e1a; }
+.seat-role.role-cat-outsider  { color: #1b5fa8; }
+.seat-role.role-cat-minion    { color: #b23a2e; }
+.seat-role.role-cat-demon     { color: #7a1710; }
+.seat-role.role-cat-traveler  { color: #a67c00; }
 .dot-fabled    { background: #c8830a; }
 .tag-townsfolk { background: rgba(63,107,17,0.3);   color: #8fca4b; }
 .tag-outsider  { background: rgba(24,95,165,0.25);  color: #7ab8f5; }

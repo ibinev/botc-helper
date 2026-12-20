@@ -176,6 +176,7 @@ Nomination constraints:
 - A player may be nominated only once per day
 - Nominating a Traveler doesn't use up the nominator's nomination for the day
 - Travelers don't count toward the alive total used to compute votes needed
+- A Traveler's own exile threshold is computed as if nobody were dead (uses the total non-Traveler seat count), unlike a regular execution which uses the current alive count
 
 ### Voting mode
 After creating a nomination, app enters vote mode:
@@ -186,6 +187,7 @@ After creating a nomination, app enters vote mode:
 - Dead players with used ghost vote cannot vote again
 - Travelers have no ghost vote at all — once dead they can never vote again
 - Voting for a nominated Traveler doesn't spend a dead player's ghost vote — they can still vote again on a later (non-Traveler) nomination
+- A Traveler nomination also ignores the ghost-vote-used rule entirely — every player (dead or alive, ghost vote spent or not) can always vote for/against a Traveler
 - On phones, Yes/No sit as one full-width bar pinned above the top menu (whole left/right half tappable) and Back/Done sit stacked just below it; on larger screens all four buttons stay centered above/below the circle
 
 ### Finish vote mode
