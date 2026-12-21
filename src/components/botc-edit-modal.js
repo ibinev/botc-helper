@@ -89,7 +89,6 @@ export class BotcEditModal extends LitElement {
     this._voteActive     = false;
     this._drunkActive    = false;
     this._poisonActive   = false;
-    this._isTravelerSeat = false;
   }
 
   // Bundled/homebrew scripts register their roles into the catalog
@@ -145,9 +144,8 @@ export class BotcEditModal extends LitElement {
     const roleClaims = (Array.isArray(s.roleClaims) && s.roleClaims.length)
       ? s.roleClaims
       : (s.role ? [s.role] : []);
-    this._isTravelerSeat = this._roleMeta(s.trueRole || roleClaims[0])?.cat === 'traveler';
     this._deadActive     = !!s.dead;
-    this._voteActive     = this._isTravelerSeat ? this._deadActive : !!s.usedVote;
+    this._voteActive     = !!s.usedVote;
     this._drunkActive    = !!s.drunk;
     this._poisonActive   = isPoisoned(s, this.round);
     this._killedByValue  = s.killedBy || '';
@@ -168,9 +166,6 @@ export class BotcEditModal extends LitElement {
     const voteBtn = this.querySelector('#tog-vote');
     if (voteBtn) {
       voteBtn.style.display = this._deadActive ? '' : 'none';
-      voteBtn.disabled  = this._isTravelerSeat;
-      voteBtn.classList.toggle('tog-disabled', this._isTravelerSeat);
-      voteBtn.textContent = this._isTravelerSeat ? '\uD83D\uDC7B No ghost vote' : '\uD83D\uDDF3 Ghost vote';
     }
   }
 
@@ -185,16 +180,12 @@ export class BotcEditModal extends LitElement {
     switch (id) {
       case 'tog-dead':
         this._deadActive = !this._deadActive;
-        if (this._deadActive) {
-          // Travelers never get a ghost vote — mark it used immediately on death
-          if (this._isTravelerSeat) this._voteActive = true;
-        } else {
+        if (!this._deadActive) {
           this._voteActive = false;
           this._killedByValue = '';
         }
         break;
       case 'tog-vote':
-        if (this._isTravelerSeat) break; // travelers can't toggle their (non-existent) ghost vote
         this._voteActive = !this._voteActive;
         break;
       case 'tog-drunk':

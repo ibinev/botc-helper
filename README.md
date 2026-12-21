@@ -143,7 +143,7 @@ Editable fields:
 
 Behavior details:
 - Dead state stores death timing (phase + round). Marking a seat Dead opens an optional "Killed by which role?" popup — if set, a small role icon appears next to that player's name in the Nominations history when they died the same day as a nomination.
-- Travelers have no ghost vote — marking a Traveler Dead auto-marks their ghost vote as used/unavailable and it can't be toggled.
+- Travelers get the same one-time ghost vote as every other character — marking a Traveler Dead doesn't auto-use it.
 - Clear seat resets that seat to empty.
 
 ## 5. 👤 Player Pool (Name Reuse)
@@ -185,7 +185,7 @@ After creating a nomination, app enters vote mode:
 - Yes / No casts a short confirmation sound so the storyteller gets audible feedback without looking at the screen
 - Back ↩ steps the cursor back one seat (e.g. to fix a mis-tap) without changing any recorded vote
 - Dead players with used ghost vote cannot vote again
-- Travelers have no ghost vote at all — once dead they can never vote again
+- Travelers get the same one-time ghost vote as everyone else
 - Voting for a nominated Traveler doesn't spend a dead player's ghost vote — they can still vote again on a later (non-Traveler) nomination
 - A Traveler nomination also ignores the ghost-vote-used rule entirely — every player (dead or alive, ghost vote spent or not) can always vote for/against a Traveler
 - On phones, Yes/No sit as one full-width bar pinned above the top menu (whole left/right half tappable) and Back/Done sit stacked just below it; on larger screens all four buttons stay centered above/below the circle
