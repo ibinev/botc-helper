@@ -5,9 +5,7 @@ It tracks seats, player states, nominations, votes, notes, references, and scrip
 
 This guide explains all major functionality in practical, storyteller-friendly terms.
 
-## 🧭 Quick Reference (Live Game Cheat Sheet)
-
-Use this when running a live game and you need a fast reminder.
+## 🧭 Quick Reference
 
 1. ⚙️ Setup
 - Open Settings (⚙️) -> set Players and Script
@@ -35,10 +33,6 @@ Use this when running a live game and you need a fast reminder.
 - Clear table: keeps names + seat positions
 - Reset everything: full wipe
 
-7. ✨ Hidden shortcuts
-- Click version text: open in-app guide
-- Long-press player-pool icon in seat editor: open pool manager
-
 ### Visual Legend
 - 🟢 Alive
 - 💀 Dead
@@ -51,22 +45,11 @@ Use this when running a live game and you need a fast reminder.
 
 ## 1. 🚀 Quick Start
 
-### Requirements
-- Node.js installed
-- A modern browser (Chrome, Edge, Safari, Firefox)
-
-### Run locally
-```bash
-npm install
-npm start
-```
-
-Default local URL:
-- http://localhost:3000
-
-Notes:
-- There is no compile/build step required for normal use.
-- The app uses browser localStorage to keep data between reloads.
+### Install
+The website is actually PWA (Progressive web app) which allows you to install it as a mobile app:
+- Open the browser options
+- (Optional) Click share for iOS devices
+- Click Install/Add to Home
 
 ## 2. 🗺️ High-Level Layout
 
